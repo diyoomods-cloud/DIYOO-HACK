@@ -4,7 +4,7 @@
 # 🔥 DIYOO-HACK v4.2
 # Ferramenta Profissional de Mods
 # by diyoomods
-# GitHub: https://github.com/diyoomods-cloud/DIYOO-BOOT
+# GitHub: https://github.com/diyoomods-cloud/DIYOO-HACK
 # ============================================
 
 # Cores profissionais
@@ -128,9 +128,10 @@ validar_dependencias() {
 selecionar_apk() {
     local apks=()
     
+    # Procurar APKs na pasta atual
     while IFS= read -r -d '' apk; do
         apks+=("$apk")
-    done < <(find "$SCRIPT_DIR" -maxdepth 1 -name "*.apk" -print0 2>/dev/null)
+    done < <(find "$SCRIPT_DIR" -maxdepth 1 -name "*.apk" -o -name "*.apks" -print0 2>/dev/null)
     
     if [ ${#apks[@]} -eq 0 ]; then
         log "ERROR" "Nenhum APK encontrado na pasta atual"
@@ -335,7 +336,8 @@ processar_apk() {
     local APK="$1"
     local modo="$2"
     local NOME=$(basename "$APK" .apk)
-    local PASTA="$OUTPUT_DIR/${NOME}_$TIMESTAMP"
+    local NOME_BASE="${NOME%.*}"
+    local PASTA="$OUTPUT_DIR/${NOME_BASE}_$TIMESTAMP"
     
     # Reset contadores para este APK
     TOTAL_MODIFICACOES=0
@@ -343,12 +345,12 @@ processar_apk() {
     TOTAL_ERROS=0
     
     log "INFO" "========================================"
-    log "INFO" "A processar: $NOME.apk"
+    log "INFO" "A processar: $NOME_BASE.apk"
     log "INFO" "========================================"
     
     # 1. Backup
     if [ "$BACKUP" = true ]; then
-        cp "$APK" "$BACKUP_DIR/${NOME}_original_$TIMESTAMP.apk"
+        cp "$APK" "$BACKUP_DIR/${NOME_BASE}_original_$TIMESTAMP.apk"
         log "SUCCESS" "Backup criado"
     fi
     
@@ -386,7 +388,7 @@ processar_apk() {
     
     # 5. Recompilar
     log "INFO" "A recompilar APK..."
-    apktool b "$PASTA" -o "$OUTPUT_DIR/${NOME}_temp.apk" >> "$LOG_FILE" 2>&1
+    apktool b "$PASTA" -o "$OUTPUT_DIR/${NOME_BASE}_temp.apk" >> "$LOG_FILE" 2>&1
     if [ $? -ne 0 ]; then
         log "ERROR" "Falha na recompilação"
         return 1
@@ -398,15 +400,15 @@ processar_apk() {
         log "INFO" "A assinar APK..."
         if [ -f ~/.android/debug.keystore ]; then
             apksigner sign --ks ~/.android/debug.keystore --ks-pass pass:android \
-                "$OUTPUT_DIR/${NOME}_temp.apk" >> "$LOG_FILE" 2>&1
-            mv "$OUTPUT_DIR/${NOME}_temp.apk" "$OUTPUT_DIR/${NOME}_mod_$TIMESTAMP.apk"
+                "$OUTPUT_DIR/${NOME_BASE}_temp.apk" >> "$LOG_FILE" 2>&1
+            mv "$OUTPUT_DIR/${NOME_BASE}_temp.apk" "$OUTPUT_DIR/${NOME_BASE}_mod_$TIMESTAMP.apk"
             log "SUCCESS" "APK assinado"
         else
             log "WARN" "Keystore não encontrado. APK não assinado."
-            mv "$OUTPUT_DIR/${NOME}_temp.apk" "$OUTPUT_DIR/${NOME}_mod_$TIMESTAMP.apk"
+            mv "$OUTPUT_DIR/${NOME_BASE}_temp.apk" "$OUTPUT_DIR/${NOME_BASE}_mod_$TIMESTAMP.apk"
         fi
     else
-        mv "$OUTPUT_DIR/${NOME}_temp.apk" "$OUTPUT_DIR/${NOME}_mod_$TIMESTAMP.apk"
+        mv "$OUTPUT_DIR/${NOME_BASE}_temp.apk" "$OUTPUT_DIR/${NOME_BASE}_mod_$TIMESTAMP.apk"
         log "WARN" "APK não assinado"
     fi
     
@@ -416,7 +418,7 @@ processar_apk() {
         log "INFO" "Cache limpo"
     fi
     
-    log "SUCCESS" "APK final: ${NOME}_mod_$TIMESTAMP.apk"
+    log "SUCCESS" "APK final: ${NOME_BASE}_mod_$TIMESTAMP.apk"
     
     # Estatísticas
     echo ""
@@ -430,70 +432,83 @@ processar_apk() {
 }
 
 # ============================================
-# MENU PRINCIPAL - DIYOO-HACK
+# MENU PRINCIPAL - DIYOO-HACK (APK PRIMEIRO)
 # ============================================
 menu_principal() {
     while true; do
+        # ===== PASSO 1: ESCOLHER APK =====
         clear
         echo -e "${VERMELHO_CLARO}╔══════════════════════════════════════════════════════════╗${NC}"
         echo -e "${VERMELHO_CLARO}║${BRANCO}              🔥 DIYOO-HACK v$VERSAO 🔥                ${VERMELHO_CLARO}║${NC}"
-        echo -e "${VERMELHO_CLARO}║${CINZA}              Ferramenta Profissional de Mods          ${VERMELHO_CLARO}║${NC}"
-        echo -e "${VERMELHO_CLARO}╠══════════════════════════════════════════════════════════╣${NC}"
-        echo -e "${VERMELHO_CLARO}║${BRANCO}  [1] 🔓 Desbloquear Premium/VIP                        ${VERMELHO_CLARO}║${NC}"
-        echo -e "${VERMELHO_CLARO}║${BRANCO}  [2] 🚫 Remover Anúncios                                ${VERMELHO_CLARO}║${NC}"
-        echo -e "${VERMELHO_CLARO}║${BRANCO}  [3] 📊 Remover Analytics                               ${VERMELHO_CLARO}║${NC}"
-        echo -e "${VERMELHO_CLARO}║${BRANCO}  [4] ⚡ Modo Completo (Premium + Ads + Analytics)       ${VERMELHO_CLARO}║${NC}"
-        echo -e "${VERMELHO_CLARO}║${BRANCO}  [5] 🔐 Bypass de Licença (PairIP/LVL)                  ${VERMELHO_CLARO}║${NC}"
-        echo -e "${VERMELHO_CLARO}║${BRANCO}  [6] 💧 Adicionar Marca d\'Água (Toast)                  ${VERMELHO_CLARO}║${NC}"
-        echo -e "${VERMELHO_CLARO}║${BRANCO}  [7] ⚙️  Configurações                                   ${VERMELHO_CLARO}║${NC}"
-        echo -e "${VERMELHO_CLARO}║${BRANCO}  [0] ❌ Sair                                            ${VERMELHO_CLARO}║${NC}"
+        echo -e "${VERMELHO_CLARO}║${CINZA}              Escolhe um APK para modificar            ${VERMELHO_CLARO}║${NC}"
         echo -e "${VERMELHO_CLARO}╚══════════════════════════════════════════════════════════╝${NC}"
         echo ""
-        echo -n "👉 Escolhe uma opção: "
-        read opcao
         
-        case $opcao in
-            [1-6])
-                validar_dependencias || { sleep 2; continue; }
-                selecionar_apk || { sleep 2; continue; }
-                
-                # Reset de flags
-                BYPASS_LICENCA=false
-                ADICIONAR_WATERMARK=false
-                
-                case $opcao in
-                    1) processar_apk "$SELECTED_APK" "premium" ;;
-                    2) processar_apk "$SELECTED_APK" "ads" ;;
-                    3) processar_apk "$SELECTED_APK" "analytics" ;;
-                    4) processar_apk "$SELECTED_APK" "completo" ;;
-                    5) BYPASS_LICENCA=true; processar_apk "$SELECTED_APK" "completo" ;;
-                    6) ADICIONAR_WATERMARK=true; processar_apk "$SELECTED_APK" "completo" ;;
-                esac
-                ;;
-            7)
-                echo ""
-                echo -e "${CIANO}📝 CONFIGURAÇÕES${NC}"
-                echo "   • Backup: $([ "$BACKUP" = true ] && echo "✅" || echo "❌")"
-                echo "   • Assinar APK: $([ "$ASSINAR" = true ] && echo "✅" || echo "❌")"
-                echo "   • Limpar cache: $([ "$LIMPAR_CACHE" = true ] && echo "✅" || echo "❌")"
-                echo ""
-                echo -n "   Pressiona Enter para voltar..."
-                read
-                ;;
-            0)
-                log "INFO" "DIYOO-HACK encerrado"
-                echo -e "${VERDE}👋 Até à próxima!${NC}"
-                exit 0
-                ;;
-            *)
-                log "ERROR" "Opção inválida"
-                sleep 1
-                ;;
-        esac
+        selecionar_apk || { 
+            echo -e "${AMARELO}Nenhum APK encontrado. Pressiona Enter para sair.${NC}"
+            read
+            exit 1
+        }
         
-        echo ""
-        echo -n "Pressiona Enter para continuar..."
-        read
+        # APK escolhido guardado em $SELECTED_APK
+        
+        # ===== PASSO 2: MOSTRAR MENU DE OPÇÕES =====
+        while true; do
+            clear
+            echo -e "${VERMELHO_CLARO}╔══════════════════════════════════════════════════════════╗${NC}"
+            echo -e "${VERMELHO_CLARO}║${BRANCO}              🔥 DIYOO-HACK v$VERSAO 🔥                ${VERMELHO_CLARO}║${NC}"
+            echo -e "${VERMELHO_CLARO}║${CINZA}         APK: ${SELECTED_APK##*/}        ${VERMELHO_CLARO}║${NC}"
+            echo -e "${VERMELHO_CLARO}╠══════════════════════════════════════════════════════════╣${NC}"
+            echo -e "${VERMELHO_CLARO}║${BRANCO}  [1] 🔓 Desbloquear Premium/VIP                        ${VERMELHO_CLARO}║${NC}"
+            echo -e "${VERMELHO_CLARO}║${BRANCO}  [2] 🚫 Remover Anúncios                                ${VERMELHO_CLARO}║${NC}"
+            echo -e "${VERMELHO_CLARO}║${BRANCO}  [3] 📊 Remover Analytics                               ${VERMELHO_CLARO}║${NC}"
+            echo -e "${VERMELHO_CLARO}║${BRANCO}  [4] ⚡ Modo Completo (Premium + Ads + Analytics)       ${VERMELHO_CLARO}║${NC}"
+            echo -e "${VERMELHO_CLARO}║${BRANCO}  [5] 🔐 Bypass de Licença                               ${VERMELHO_CLARO}║${NC}"
+            echo -e "${VERMELHO_CLARO}║${BRANCO}  [6] 💧 Adicionar Marca d\'Água (Toast)                  ${VERMELHO_CLARO}║${NC}"
+            echo -e "${VERMELHO_CLARO}╠══════════════════════════════════════════════════════════╣${NC}"
+            echo -e "${VERMELHO_CLARO}║${BRANCO}  [7] 🔄 Escolher outro APK                              ${VERMELHO_CLARO}║${NC}"
+            echo -e "${VERMELHO_CLARO}║${BRANCO}  [0] ❌ Sair                                            ${VERMELHO_CLARO}║${NC}"
+            echo -e "${VERMELHO_CLARO}╚══════════════════════════════════════════════════════════╝${NC}"
+            echo ""
+            echo -n "👉 Escolhe uma opção: "
+            read opcao
+            
+            case $opcao in
+                [1-6])
+                    validar_dependencias || { sleep 2; continue; }
+                    
+                    # Reset de flags
+                    BYPASS_LICENCA=false
+                    ADICIONAR_WATERMARK=false
+                    
+                    case $opcao in
+                        1) processar_apk "$SELECTED_APK" "premium" ;;
+                        2) processar_apk "$SELECTED_APK" "ads" ;;
+                        3) processar_apk "$SELECTED_APK" "analytics" ;;
+                        4) processar_apk "$SELECTED_APK" "completo" ;;
+                        5) BYPASS_LICENCA=true; processar_apk "$SELECTED_APK" "completo" ;;
+                        6) ADICIONAR_WATERMARK=true; processar_apk "$SELECTED_APK" "completo" ;;
+                    esac
+                    
+                    echo ""
+                    echo -n "Pressiona Enter para voltar ao menu..."
+                    read
+                    ;;
+                7)
+                    # Sai do submenu para escolher outro APK
+                    break
+                    ;;
+                0)
+                    log "INFO" "DIYOO-HACK encerrado"
+                    echo -e "${VERDE}👋 Até à próxima!${NC}"
+                    exit 0
+                    ;;
+                *)
+                    log "ERROR" "Opção inválida"
+                    sleep 1
+                    ;;
+            esac
+        done
     done
 }
 
